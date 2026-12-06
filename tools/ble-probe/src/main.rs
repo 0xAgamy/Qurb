@@ -10,9 +10,12 @@
 //!
 //! Spike code: nothing here is imported by production crates.
 
+mod adapter;
+mod advertise;
 mod hex;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
@@ -78,10 +81,14 @@ async fn main() -> Result<()> {
         Command::Advertise(args) => {
             // Fail on a malformed payload before touching Bluetooth.
             let data = hex::decode(&args.data).context("invalid --data hex")?;
-            bail!(
-                "`advertise` is not implemented yet ({} bytes of service data)",
-                data.len()
+            advertise::run(
+                args.adapter.as_deref(),
+                args.uuid,
+                &data,
+                args.name.as_deref(),
+                args.duration.map(Duration::from_secs),
             )
+            .await
         }
     }
 }

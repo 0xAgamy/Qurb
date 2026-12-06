@@ -2,6 +2,8 @@
 
 use anyhow::{bail, Result};
 
+const DIGITS: &[u8; 16] = b"0123456789abcdef";
+
 /// Decodes a hex string into bytes.
 ///
 /// Accepts upper- or lowercase digits and ignores ASCII whitespace and `:` separators, so payloads
@@ -20,6 +22,16 @@ pub fn decode(input: &str) -> Result<Vec<u8>> {
         .iter()
         .map(|pair| Ok((nibble(pair[0])? << 4) | nibble(pair[1])?))
         .collect()
+}
+
+/// Encodes bytes as lowercase hex without separators.
+pub fn encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(DIGITS[usize::from(byte >> 4)] as char);
+        out.push(DIGITS[usize::from(byte & 0x0f)] as char);
+    }
+    out
 }
 
 fn nibble(digit: u8) -> Result<u8> {
@@ -61,5 +73,12 @@ mod tests {
     fn rejects_non_hex_characters() {
         let err = decode("zz").unwrap_err();
         assert!(err.to_string().contains("invalid hex digit"), "{err}");
+    }
+
+    #[test]
+    fn encode_round_trips_through_decode() {
+        let bytes: Vec<u8> = (0u8..=255).collect();
+        assert_eq!(decode(&encode(&bytes)).unwrap(), bytes);
+        assert_eq!(encode(&[0x00, 0x0f, 0xff]), "000fff");
     }
 }
