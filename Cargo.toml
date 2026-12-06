@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "tools/*"]
+# Spikes are throwaway experiments: they are deliberately kept out of the workspace
+# so they are never built, tested or imported by production crates.
+exclude = ["tools/spikes"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+# Tests may opt out locally with `#[allow(clippy::unwrap_used, clippy::expect_used)]`.

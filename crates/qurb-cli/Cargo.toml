@@ -1,0 +1,9 @@
+[package]
+name = "qurb-cli"
+description = "Command-line client for Qurb (send, receive, devices, pair, status)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

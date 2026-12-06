@@ -1,0 +1,9 @@
+[package]
+name = "ble-probe"
+description = "Research probe for BLE advertising/scanning limits (Phase 0 spike S1)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

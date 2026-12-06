@@ -1,0 +1,9 @@
+[package]
+name = "qurb-proto"
+description = "Qurb wire protocol message schema and generated code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

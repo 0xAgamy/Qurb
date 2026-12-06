@@ -1,0 +1,9 @@
+[package]
+name = "qurbd"
+description = "Qurb D-Bus daemon: storage, notifications and session orchestration."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

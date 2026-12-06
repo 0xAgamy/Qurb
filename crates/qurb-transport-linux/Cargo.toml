@@ -1,0 +1,9 @@
+[package]
+name = "qurb-transport-linux"
+description = "Linux transports for Qurb: BLE, mDNS/TCP and direct Wi-Fi links."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,9 @@
+[package]
+name = "qurb-ffi"
+description = "UniFFI bindings exposing the Qurb core to Kotlin."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
