@@ -1,6 +1,7 @@
 # S1 — BLE advertising: Linux-side notes
 
-- **Status:** in progress — Linux side implemented and measured, cross-device checks pending
+- **Status:** in progress — Linux side implemented and measured, cross-device checks pending;
+  decision recorded in [ADR-0006](../../docs/adr/0006-ble-discovery-advertisement.md)
 - **Date:** 2026-12-06
 - **Hardware:** dev laptop adapter `F4:8C:50:9F:86:47` (`hci0`), BlueZ on Fedora-class host
 
