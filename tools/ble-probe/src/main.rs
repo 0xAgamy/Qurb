@@ -12,12 +12,15 @@
 
 mod adapter;
 mod advertise;
+mod capture;
 mod hex;
+mod record;
+mod scan;
 
 use std::path::PathBuf;
 use std::time::Duration;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 use tracing_subscriber::EnvFilter;
 use uuid::Uuid;
@@ -77,7 +80,15 @@ struct AdvertiseArgs {
 async fn main() -> Result<()> {
     init_logging();
     match Cli::parse().command {
-        Command::Scan(_args) => bail!("`scan` is not implemented yet"),
+        Command::Scan(args) => {
+            scan::run(scan::Options {
+                adapter: args.adapter,
+                duration: args.duration.map(Duration::from_secs),
+                uuid: args.uuid,
+                out_dir: args.out_dir,
+            })
+            .await
+        }
         Command::Advertise(args) => {
             // Fail on a malformed payload before touching Bluetooth.
             let data = hex::decode(&args.data).context("invalid --data hex")?;
