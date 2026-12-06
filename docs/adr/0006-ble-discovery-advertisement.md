@@ -1,4 +1,4 @@
-# 0006 — BLE discovery advertisements: one UUID, 10-byte payload budget
+# 0006 — BLE discovery advertisements: one UUID, provisional 10-byte payload budget
 
 - **Status:** proposed — Linux side measured, cross-device checks pending
 - **Date:** 2026-12-06
@@ -8,8 +8,10 @@
 ## Context
 
 S1 asked what a Linux advertiser can carry over BLE, and how much room is left once Qurb's
-128-bit service UUID is in the advertisement. Measured on the dev adapter `F4:8C:50:9F:86:47`
-(`hci0`) through BlueZ, using [`tools/ble-probe`](../../tools/ble-probe/README.md):
+128-bit service UUID is in the advertisement. Every measurement below comes from the **Linux side
+only** — the Intel 8260 radio (`F4:8C:50:9F:86:47`, `hci0`) under BlueZ 5.88, using
+[`tools/ble-probe`](../../tools/ble-probe/README.md). No Android device has been measured yet, so
+the 10-byte figure is a provisional lowest common denominator, not an established limit:
 
 | Layout | AD bytes | Registration |
 |---|---|---|
@@ -23,7 +25,9 @@ Facts behind the table:
 - BlueZ does not truncate an oversized advertisement or move the overflow into the scan response:
   the kernel rejects it (`Invalid Parameters (0x0d)`, `src/advertising.c:add_client_complete()`).
 - The controller reports `MaxAdvLen` 31, `MaxScnRspLen` 31, and no extended-advertising capability.
-- The Android side of S1 has not been measured yet, so its payload limits and prompts are unknown.
+- The Android side of S1 has not been measured yet, so its advertiser limits, how much of a
+  received service data payload it exposes, and its prompts are all unknown. The budget could
+  shrink or grow once a phone is in the loop.
 
 ## Decision
 
@@ -33,17 +37,29 @@ Facts behind the table:
 2. **Receivers accept both forms.** An advertisement is Qurb's if the Qurb UUID is either in the AD
    service-UUID list or a key of the Service Data field. No receiver may assume the UUID is listed,
    because the layout that carries data does not list it.
-3. **The discovery payload is designed for a 10-byte budget.** Behind a 128-bit UUID, 10 bytes of
-   service data is all a legacy-only controller accepts. Whatever the spec puts in the
-   advertisement must fit that; anything larger needs an explicit alternative in the spec — scan
-   response, a 16-bit UUID, or extended advertising where both ends support it — not an implicit
-   assumption that it will fit.
+3. **The discovery payload is designed for a provisional 10-byte budget.** Behind a 128-bit UUID,
+   10 bytes of service data is all this legacy-only controller accepts. That figure is provisional:
+   it is the lowest common denominator measured so far, on Linux only, and it stands until Android
+   advertising is measured. Whatever the spec puts in the advertisement must fit it; needing more
+   requires an explicit alternative in the spec — scan response data, or extended advertising where
+   both ends support it — not an implicit assumption that the advertisement can carry it.
 4. **Legacy advertising is the baseline.** Extended advertising is optional, used only when both ends
    report support for it; the design must not require it.
 
 Deliberately **not** decided here: the Qurb UUID value, the byte layout of the discovery payload,
 the rotation scheme for ephemeral IDs, and the visibility modes. Those belong to the spec
 (PLAN.md §0.3) and stay open until the phone side of S1 is measured.
+
+## Alternatives considered
+
+- **A 16-bit (or 32-bit) service UUID.** A 16-bit UUID would cost 4 AD bytes instead of 18 and
+  leave far more payload room, so it looks tempting. Rejected: 16-bit and 32-bit UUIDs are
+  assigned by the Bluetooth SIG and reserved for its members, so Qurb must not pick one for itself
+  or squat on an assigned value. Qurb uses only its own randomly generated 128-bit UUID.
+- **Listing the UUID and its service data together.** Rejected by measurement: 40 AD bytes with a
+  single data byte, refused by the kernel instead of being truncated.
+- **Moving the payload to the scan response.** Kept only as a spec alternative for payloads that do
+  not fit the advertisement; whether Android scanners deliver it reliably is unmeasured.
 
 ## Consequences
 
@@ -59,18 +75,35 @@ Harder, and follow-ups:
 - An Android `ScanFilter` on a `ParcelUuid` will **not** match a data-carrying advertisement,
   because the UUID is not in the UUID list. The Android side has to filter on service data or scan
   unfiltered and match in code, which costs battery. Verify this in S1 before relying on it.
-- 10 bytes is tight. If the spec later needs more — for example a protocol version plus a rotating
-  ID plus capability flags — it has to define a fallback rather than grow the advertisement.
+- The provisional 10-byte budget is tight. If the spec later needs more — for example a protocol
+  version plus a rotating ID plus capability flags — it has to define an explicit fallback rather
+  than grow the advertisement, and the number may still drop once Android is measured.
 - The advertisement cannot grow silently in a future version, and the 10-byte budget may not leave
   room for an in-payload version field; versioning may have to come from the UUID or from GATT.
 - Cross-device measurement could invalidate points 1–2, for example if Android will not reliably
   surface a service-data-keyed match. The fallback then is a UUID-list-only advertisement carrying
   no discovery data, with discovery details moved behind GATT.
 
-## Verification
+## Pending verification (phone side)
 
-Pending in the spike notes: Android advertiser ↔ Linux scanner, Linux advertiser ↔ Android
-scanner, and Android's own payload limits and per-model prompts. This ADR stays `proposed` until
-those are measured; the measurements go into
-[`tools/spikes/S1-ble-advertising.md`](../../tools/spikes/S1-ble-advertising.md) and
-[`docs/device-matrix.md`](../device-matrix.md).
+Everything above is Linux-side. Still unmeasured:
+
+- [ ] **(a)** The largest service-data payload an Android advertiser accepts — and whether it
+      rejects, truncates or silently alters an oversized one — in legacy and in extended
+      advertising.
+- [ ] **(b)** Whether an Android scanner receives and exposes the full service data of a BlueZ
+      advertisement, including a 10-byte payload behind a 128-bit UUID.
+- [ ] **(c)** Discovery latency and repeat rate in both directions: Android advertiser → Linux
+      scanner, and Linux advertiser → Android scanner.
+- [ ] **(d)** Behaviour with the phone's screen off: whether advertising and scanning keep working
+      and what the OEM does to them.
+- [ ] **(e)** Whether an Android `ScanFilter` on service data (`setServiceData`) matches a BlueZ
+      service-data-keyed advertisement as expected, compared with unfiltered scanning plus a
+      code-side match.
+- [ ] **(f)** The phone model and Android version used. Placeholders: *model TBD*, *Android version
+      TBD*.
+
+Results go into [`tools/spikes/S1-ble-advertising.md`](../../tools/spikes/S1-ble-advertising.md)
+and [`docs/device-matrix.md`](../device-matrix.md).
+
+Move to accepted only after the phone-side items above are measured and recorded.
