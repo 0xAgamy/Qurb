@@ -22,6 +22,11 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Install libdbus headers
+        # bluer's bluetoothd feature uses libdbus-sys, which needs dbus-1.pc from
+        # libdbus-1-dev; the ubuntu-latest image ships only the runtime library.
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+
       - name: Format
         run: cargo fmt --all -- --check
 
