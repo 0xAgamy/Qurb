@@ -302,6 +302,14 @@ advertising only for that session, and on process exit.
 > advertisement reached a BlueZ scanner every ~106 ms, while a BlueZ advertisement reached the phone
 > every ~3.9 s. Discovery timeouts and UI "still searching" states must be sized for the slower
 > direction, not the faster one.
+>
+> A `setServiceData` filter matches a layout-1 advertisement (exact, and with a mask), and
+> `setServiceUuid` matches layout 2 — so an Android implementation MAY add both filters (Android ORs
+> them) or scan unfiltered; what it MUST NOT do is filter on the UUID alone.
+>
+> Measured screen-off behaviour (S1): advertising continues unchanged, **scanning stops** — 0 records
+> in 35 s with the screen asleep, resuming on wake. A receiver MUST therefore run discovery inside a
+> foreground service (Phase 5); an activity alone cannot hear a peer while the phone is in a pocket.
 
 #### 5.1.8 Advertising behaviour
 
@@ -882,6 +890,7 @@ Never log: static private keys, `qr_secret`, `LINK_OFFER.secret`, session keys, 
 |---|---|---|
 | 0.1 | 2026-12-07 | First draft. Discovery from ADR-0006, Noise `XX`/`KK`, transfer layer, error table. |
 | 0.1 | 2026-12-07 | S1 phone-side results folded in: C3 confirmed as a 10-byte legacy ceiling on both platforms; §5.1.7 now forbids UUID-only filters and states the measured discovery asymmetry. |
+| 0.1 | 2026-12-07 | S1 complete: filter matrix (`setServiceData` for layout 1, `setServiceUuid` for layout 2) and the screen-off result (advertising survives, scanning does not) recorded in §5.1.7. |
 
 ## 13. Security considerations
 

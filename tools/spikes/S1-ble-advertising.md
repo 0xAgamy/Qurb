@@ -1,7 +1,7 @@
 # S1 — BLE advertising: Linux-side notes
 
-- **Status:** both sides measured (2026-12-07) — remaining gaps: screen-off behaviour, the extended
-  ceiling, and the two filter modes not yet exercised; decision recorded in
+- **Status:** complete on both sides (2026-12-07) — only the exact extended-advertising ceiling
+  (≥ 100 B measured) and non-Huawei phones remain; decision recorded in
   [ADR-0006](../../docs/adr/0006-ble-discovery-advertisement.md)
 - **Date:** 2026-12-06
 - **Hardware:** dev laptop adapter `F4:8C:50:9F:86:47` (`hci0`), BlueZ on Fedora-class host
@@ -114,20 +114,47 @@ scanner a few times per ten seconds, while an Android low-latency advertisement 
 times per second. Clock caveat: only intervals *within* one capture are meaningful; the two devices'
 clocks are not synchronised.
 
-### (e) Filter behaviour — the important one
+### (d) Screen-off behaviour
 
-With the Linux advertiser sending layout 1 (10-byte payload), on the phone:
+Both directions, 20–35 s windows, with `mWakefulness` checked either side of the transition:
 
-| Phone filter | Window | Device records | Laptop hits |
+| Direction | Screen on | Screen off |
+|---|---|---|
+| **Phone advertising → laptop scanning** | 120 records / 15 s (8.0/s, median gap 104.8 ms) | **246 records / 29.9 s (8.2/s, median gap 103.9 ms)** — no change |
+| **Phone scanning ← laptop advertising** | 3 records in the 12 s before sleep; 5 records in the 15 s after wake | **0 records in 35 s asleep** |
+
+Advertising survives the screen going off; **scanning does not**. The scan was started in the
+foreground, the screen turned off, the phone received nothing for the whole 35 s even though a
+BlueZ advertiser was running at full rate, and it resumed immediately on wake. This is spike S6 in
+miniature and settles a design assumption: a receiver that must hear a peer while the phone is in a
+pocket needs a **foreground service** (PLAN.md Phase 5), because a plain foreground activity is not
+enough on this Android 10 / EMUI 12 device.
+
+### (e) Filter matrix — the important one
+
+Every row is one scan start of 20 s against a Linux advertiser, with the phone's filter mode verified
+from the `scan_started` line (a mis-tapped radio shows up as `Unfiltered`, which invalidated one run
+and had to be repeated):
+
+| Linux advertisement | Phone filter | Device records | Verdict |
 |---|---|---|---|
-| Unfiltered | 43 s | 9 | 9 |
-| `ScanFilter.setServiceUuid` | 24 s | **0** | **0** |
+| Layout 2 — UUID in the service-UUID list, no payload | `setServiceUuid` | 4 | **matches** |
+| Layout 2 | `setServiceData` `0102`, no mask | 0 | no match (no service data present) |
+| Layout 1 — UUID as service-data key, payload `0102` | `setServiceUuid` | 0 | **misses** |
+| Layout 1 | `setServiceData` `0102`, no mask | 4 | **matches** |
+| Layout 1 | `setServiceData` `01`, mask `ff` | 3 | **matches** (prefix + mask) |
+| Layout 1 | `setServiceData` `ffff` | 0 | no match (deliberate mismatch) |
 
-This confirms the risk ADR-0006 flagged: an Android scanner filtering on the service UUID sees
-**nothing** from a data-carrying Qurb advertisement, because the UUID is the service-data *key* and
-not in the UUID list. Discovery on Android therefore has to be unfiltered (with a code-side match)
-or filtered on service data, and that decision affects battery — it is now a measured constraint, not
-a guess.
+The consequence for Qurb: a scanner that wants to find a peer whose advertisement *carries data* must
+filter on **service data** (or scan unfiltered and match in code); a service-UUID filter silently finds
+nothing. A scanner that also wants to find the payload-less "presence" form needs both — which is the
+honest cost of ADR-0006 decision 2 ("receivers accept both forms"): one `ScanFilter` set can cover
+both (`setServiceUuid` **and** `setServiceData` are OR'ed by Android when both are added), or the
+receiver scans unfiltered.
+
+Also confirmed here: the Linux scanner reports a layout-1 advertisement with the UUID *absent* from
+its own service-UUID list when the scan record is read on Android (`uuids: []`), so the two platforms
+agree on the wire and differ only in how BlueZ aggregates `Device1.UUIDs`.
 
 ### (f) Device information
 
@@ -170,9 +197,11 @@ adb shell run-as org.qurb.spike.blepeer cat files/captures/ble-<ts>-android.json
 Captures live in `docs/captures/*.jsonl` on the Linux side (git-ignored) and in the app's private
 storage on the phone. The numbers above are reproducible from them.
 
-## Still open
+## Still open (not blocking)
 
-- Screen-off behaviour in both directions (S1 item (d), the small version of S6).
-- The extended-advertising ceiling itself (≥ 100 B measured; the spike app cannot type more).
-- `ScanFilter.setServiceData` (with and without a mask) and layout 2 against both filter modes.
-- Any OEM other than Huawei/EMUI 12.
+- The exact extended-advertising ceiling: ≥ 100 B measured, and the spike app's input path stops
+growing there, so the radio was never pushed to its limit. Legacy (10 B) is the number the protocol
+is designed against, so this does not block ADR-0006.
+- Any OEM other than Huawei/EMUI 12 (Samsung, Pixel, Xiaomi background policies differ).
+- Whether a foreground service keeps **scanning** alive with the screen off — the obvious next test,
+  but it needs a service, which this spike deliberately does not have (PLAN.md S6).

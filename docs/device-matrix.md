@@ -46,7 +46,7 @@ chosen channel must be telegraphed in `LINK_OFFER.channel`.
 
 | Device | OS | BLE advertise (legacy / extended) | BLE scan limits | Join `WifiNetworkSpecifier` | Host link | Notes |
 |---|---|---|---|---|---|---|
-| **Huawei P10** (`AQM-LX1`, build `AQM-L21A 12.0.0.239(C185E5R4P1)`, brand HUAWEI) | Android 10 (SDK 29), security patch 2020-11-01, EMUI 12 | **legacy: 10-byte payload ceiling** (11 B → `ADVERTISE_FAILED_DATA_TOO_LARGE`); **extended: supported, ≥ 100 B accepted** | unfiltered works; `setServiceUuid` misses a data-carrying advertisement (0 records in 24 s) | not tested | not tested | Connected over USB (`adb`, serial `YFF6R20519008791`). Capabilities with Bluetooth on: `isMultipleAdvertisementSupported=true isLeExtendedAdvertisingSupported=true isLe2MPhySupported=true isLeCodedPhySupported=false`. Measurements in [`tools/spikes/S1-ble-advertising.md`](../tools/spikes/S1-ble-advertising.md). |
+| **Huawei P10** (`AQM-LX1`, build `AQM-L21A 12.0.0.239(C185E5R4P1)`, brand HUAWEI) | Android 10 (SDK 29), security patch 2020-11-01, EMUI 12 | **legacy: 10-byte payload ceiling** (11 B → `ADVERTISE_FAILED_DATA_TOO_LARGE`); **extended: supported, ≥ 100 B accepted** | works unfiltered and with `setServiceData`; `setServiceUuid` misses a data-carrying advertisement; **stops delivering when the screen sleeps** (resumes on wake) | not tested | not tested | Connected over USB (`adb`, serial `YFF6R20519008791`). Capabilities with Bluetooth on: `isMultipleAdvertisementSupported=true isLeExtendedAdvertisingSupported=true isLe2MPhySupported=true isLeCodedPhySupported=false`. Measurements in [`tools/spikes/S1-ble-advertising.md`](../tools/spikes/S1-ble-advertising.md). |
 
 Fill this from the `capture_header` line of an `android-ble-peer` capture
 (`device_model`, `device_manufacturer`, `android_release`, `sdk_int`) plus the capability line shown
@@ -65,6 +65,8 @@ in the app (`isMultipleAdvertisementSupported`, `isLeExtendedAdvertisingSupporte
 | 2026-12-07 | S1 (b) | `ble-probe advertise --data 0102030405060708090a` → phone unfiltered scan | Full 10 bytes received as `service_data` keyed by the UUID, `uuids: []`, `tx_power: null`. |
 | 2026-12-07 | S1 (c) | Both directions, 20–43 s windows | Linux → Android: 9 records, median gap 3 859 ms. Android → Linux: 144 records, median gap 105.6 ms. |
 | 2026-12-07 | S1 (e) | `ScanFilter.setServiceUuid` against a layout-1 advertisement | **0 records** in 24 s while unfiltered saw the same advertiser — Android discovery must not filter on the service UUID. |
+| 2026-12-07 | S1 (e, matrix) | layout 1 vs layout 2 × `setServiceUuid` / `setServiceData` (exact, `01`+mask `ff`, mismatched `ffff`) | Layout 2 + UUID filter: 4 records. Layout 1 + UUID filter: 0. Layout 1 + data `0102`: 4. Layout 1 + `01`/mask `ff`: 3. Mismatched data: 0. |
+| 2026-12-07 | S1 (d) | Screen off during advertising, then during scanning (`mWakefulness=Asleep` verified) | Advertising unchanged (8.2 rec/s asleep vs 8.0 awake); **scanning delivered 0 records in 35 s asleep** and resumed on wake — a receiver needs a foreground service. |
 
 ## 4. How to reproduce a row
 

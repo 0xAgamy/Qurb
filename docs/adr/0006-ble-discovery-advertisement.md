@@ -1,7 +1,7 @@
 # 0006 — BLE discovery advertisements: one UUID, provisional 10-byte payload budget
 
-- **Status:** proposed — both sides measured on 2026-12-07; screen-off, the extended ceiling and two
-  filter modes remain open (see "Verification results")
+- **Status:** **accepted** (2026-12-07) — Linux and Android both measured; the decisions below are
+  confirmed by the phone-side results
 - **Date:** 2026-12-06
 - **Deciders:** project owner
 - **Related:** PLAN.md §0.2 (spike S1), [spike notes](../../tools/spikes/S1-ble-advertising.md)
@@ -104,16 +104,29 @@ Measured 2026-12-07 on a Huawei P10 (`AQM-LX1`, Android 10 / SDK 29); full detai
       while the same advertiser was being received unfiltered. The risk in "Consequences" below is
       real: Android discovery cannot filter on the service UUID when a payload is present.
 - [x] **(f) Device recorded** in [`docs/device-matrix.md`](../device-matrix.md).
-- [ ] **(d) Screen-off behaviour** (advertising and scanning with the screen off) — not yet measured.
-- [ ] **(e, remainder)** `ScanFilter.setServiceData` with and without a mask, and layout 2 against
-      both filter modes.
+- [x] **(d) Screen-off behaviour.** Advertising continues unchanged with the screen off (8.2/s
+      asleep vs 8.0/s awake); **scanning stops** — 0 records in 35 s asleep, resuming instantly on
+      wake. A receiver must run in a foreground service; an activity alone cannot hear a peer in a
+      pocket.
+- [x] **(e, remainder) Filter matrix.** `setServiceData` matches a layout-1 advertisement (exact, and
+      with a mask), rejects a deliberate mismatch, and matches nothing on layout 2; `setServiceUuid`
+      matches layout 2 and misses layout 1. So one filter mode per layout, or an unfiltered scan.
 
 Decision 3 ("designed for a 10-byte budget") still stands and is now backed by both ends. Decision 1
 and 2 (one UUID per advertisement, receivers accept both forms) are consistent with every
-measurement: the UUID arrived as the service-data key and never in the list.
+measurement: the UUID arrived as the service-data key and never in the list. Decision 4 (legacy
+baseline) is reinforced: extended advertising exists on the test phone but the protocol must never
+require it, and legacy gives 10 bytes on both platforms.
+
+The filter matrix is the practical price of decision 2: because a data-carrying advertisement has the
+UUID in the service-data field rather than the UUID list, an Android scanner must either combine both
+filters (Android ORs them) or scan unfiltered and match in code. This is recorded here so no
+implementation "optimises" discovery into a UUID filter and then quietly sees nothing.
 
 One operational caveat worth carrying into the spec: `ble-probe`'s `uuids` field is BlueZ's
 aggregated view and listed the UUID even for layout 1, so it must not be used to infer the
 advertisement layout. See the spike notes §"Operational quirks".
 
-Move to accepted once (d) and the remaining filter modes are measured.
+Accepted. Reopen only if a later platform (OEM or Android version) breaks one of the four decisions;
+the extended-advertising ceiling is deliberately not a blocker, because legacy advertising is the
+baseline and extended is optional.
