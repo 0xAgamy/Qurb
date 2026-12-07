@@ -11,3 +11,7 @@
 - Spike code lives in tools/spikes/ and is documented, never imported by production crates.
 - Record significant decisions as ADRs in docs/adr/.
 - Never run commands needing sudo without explaining why first.
+- Commits are the author's: never add AI/tool attribution — no `Generated with …` line, no
+  `Co-Authored-By: …` trailer, no tool byline. Subject in the imperative with the prefixes already
+  in use (`feat:`, `fix:`, `docs(spec):`, `spike(s1):`, …); the body explains why the change was
+  made, not what files moved.
