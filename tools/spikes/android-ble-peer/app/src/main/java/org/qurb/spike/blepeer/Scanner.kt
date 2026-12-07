@@ -100,11 +100,8 @@ class Scanner(
 
         seen.clear()
         val started = runCatching {
-            if (filters.isEmpty()) {
-                active.startScan(settings, newCallback)
-            } else {
-                active.startScan(filters, settings, newCallback)
-            }
+            // An empty filter list means "report everything"; the settings still apply.
+            active.startScan(filters, settings, newCallback)
         }
 
         started.onSuccess {

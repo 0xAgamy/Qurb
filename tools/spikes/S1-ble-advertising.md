@@ -156,6 +156,18 @@ Also confirmed here: the Linux scanner reports a layout-1 advertisement with the
 its own service-UUID list when the scan record is read on Android (`uuids: []`), so the two platforms
 agree on the wire and differ only in how BlueZ aggregates `Device1.UUIDs`.
 
+**Re-check after the scanner change.** The app now always calls the `startScan(filters, settings,
+callback)` overload, passing an empty list for `Unfiltered` (an empty list means "report everything";
+the settings still apply). A clean rebuild — `./gradlew clean assembleDebug`, APK
+`c19e6894…` vs `4a108d85…` before — re-ran three rows with the filter mode read back from
+`scan_started`: `Unfiltered` against layout 1 → 5 records, `setServiceData` `0102` against layout 1 →
+3, `setServiceUuid` against layout 2 → 3, all matching the laptop's own advertiser, no `scan_failed`.
+Behaviour is identical to the previous binary, so the table above stands for this build.
+
+This machine had no JDK on `PATH`: the build used Temurin 17 unpacked to `/tmp/qurb-jdk/jdk` as
+`JAVA_HOME`, an untracked `local.properties` with `sdk.dir=/home/agamy/android-sdk`, and
+`ANDROID_HOME` pointed at the same SDK.
+
 ### (f) Device information
 
 Recorded in [`docs/device-matrix.md`](../../docs/device-matrix.md) §2.
