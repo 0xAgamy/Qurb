@@ -46,7 +46,7 @@ chosen channel must be telegraphed in `LINK_OFFER.channel`.
 
 | Device | OS | BLE advertise (legacy / extended) | BLE scan limits | Join `WifiNetworkSpecifier` | Host link | Notes |
 |---|---|---|---|---|---|---|
-| *model TBD* | *Android version TBD* | not tested | not tested | not tested | not tested | The only phone-side measurements so far are pending: S1 items (a)–(f) in ADR-0006. |
+| **Huawei P10** (`AQM-LX1`, build `AQM-L21A 12.0.0.239(C185E5R4P1)`, brand HUAWEI) | Android 10 (SDK 29), security patch 2020-11-01, EMUI 12 | **legacy: 10-byte payload ceiling** (11 B → `ADVERTISE_FAILED_DATA_TOO_LARGE`); **extended: supported, ≥ 100 B accepted** | unfiltered works; `setServiceUuid` misses a data-carrying advertisement (0 records in 24 s) | not tested | not tested | Connected over USB (`adb`, serial `YFF6R20519008791`). Capabilities with Bluetooth on: `isMultipleAdvertisementSupported=true isLeExtendedAdvertisingSupported=true isLe2MPhySupported=true isLeCodedPhySupported=false`. Measurements in [`tools/spikes/S1-ble-advertising.md`](../tools/spikes/S1-ble-advertising.md). |
 
 Fill this from the `capture_header` line of an `android-ble-peer` capture
 (`device_model`, `device_manufacturer`, `android_release`, `sdk_int`) plus the capability line shown
@@ -60,6 +60,11 @@ in the app (`isMultipleAdvertisementSupported`, `isLeExtendedAdvertisingSupporte
 | 2026-12-06 | S1 (Linux) | `ble-probe advertise` with growing payloads | 10 bytes of service data accepted behind a 128-bit UUID; 11 rejected by the kernel. See [`tools/spikes/S1-ble-advertising.md`](../tools/spikes/S1-ble-advertising.md). |
 | 2026-12-06 | S1 (Linux) | `ble-probe scan` | Real advertisements captured with service and manufacturer data; cached devices appear with `rssi: null`. No cooperating advertiser yet, so no repeat-rate numbers. |
 | 2026-12-07 | S0.1 | `iw reg get`, `iw phy0 info`, `busctl --system list`, `nmcli --version` | Recorded in §1.1–1.2 above. |
+| 2026-12-07 | S1 (Android setup) | `android-ble-peer` installed on the P10 via `adb` | App runs. With Bluetooth **off** it reported `isLeExtendedAdvertisingSupported = false`; after enabling Bluetooth the same screen reports `true`, so capability reads are only valid with the adapter on. |
+| 2026-12-07 | S1 (a) | Payload grown 1 byte at a time, app restarted per run | Legacy ceiling **10 bytes**, 11 → `ADVERTISE_FAILED_DATA_TOO_LARGE (code 1)`; extended accepted 11/30/60/100 B (app input caps there). Matches the Linux measurement, so ADR-0006's budget holds on both ends. |
+| 2026-12-07 | S1 (b) | `ble-probe advertise --data 0102030405060708090a` → phone unfiltered scan | Full 10 bytes received as `service_data` keyed by the UUID, `uuids: []`, `tx_power: null`. |
+| 2026-12-07 | S1 (c) | Both directions, 20–43 s windows | Linux → Android: 9 records, median gap 3 859 ms. Android → Linux: 144 records, median gap 105.6 ms. |
+| 2026-12-07 | S1 (e) | `ScanFilter.setServiceUuid` against a layout-1 advertisement | **0 records** in 24 s while unfiltered saw the same advertiser — Android discovery must not filter on the service UUID. |
 
 ## 4. How to reproduce a row
 

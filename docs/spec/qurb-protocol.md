@@ -95,7 +95,7 @@ change before the protocol is frozen; changing one is a spec change, not a code 
 |---|---|---|---|
 | C1 | `QURB_SERVICE_UUID` | `b8399b4e-5aa0-4b96-96f7-84bd32efb690` | Randomly generated 128-bit UUID; 16-bit UUIDs are SIG-assigned and must not be used (ADR-0006). |
 | C2 | `DEVICE_ID_BYTES` | 16 | `DeviceId`; see §4.1. |
-| C3 | `ADV_PAYLOAD_BYTES` | 10 | Service-data budget from ADR-0006 (provisional until Android is measured). |
+| C3 | `ADV_PAYLOAD_BYTES` | 10 | Service-data budget: measured as the legacy ceiling on both BlueZ and an Android 10 advertiser (S1). Extended advertising carries more but is never required. |
 | C4 | `ADV_VERSION` | 0 | High nibble of byte 0. |
 | C5 | `ADV_EPOCH_SECONDS` | 900 | AdvId rotation period (provisional). |
 | C6 | `ADV_EPOCH_SKEW` | 1 | Receiver accepts epochs `e-1 … e+1`. |
@@ -291,6 +291,17 @@ advertising only for that session, and on process exit.
    TRUSTED clear? -> unknown peer, random id.
 5. Surface the peer to the UI, with its capabilities; discovery never blocks on I/O.
 ```
+
+> **Measured constraint (S1, 2026-12-07).** An Android `ScanFilter.setServiceUuid` returned **zero**
+> records for a payload-carrying advertisement while an unfiltered scan on the same phone saw that
+> advertiser 9 times in 43 s. Because the UUID is the service-data *key* and not in the UUID list,
+> a scanner MUST match on service data (or scan unfiltered and match in code). A UUID-list filter
+> alone cannot discover Qurb and is an implementation bug, not a tuning choice.
+>
+> The reverse direction is asymmetric by an order of magnitude — the same phone's legacy
+> advertisement reached a BlueZ scanner every ~106 ms, while a BlueZ advertisement reached the phone
+> every ~3.9 s. Discovery timeouts and UI "still searching" states must be sized for the slower
+> direction, not the faster one.
 
 #### 5.1.8 Advertising behaviour
 
@@ -870,6 +881,7 @@ Never log: static private keys, `qr_secret`, `LINK_OFFER.secret`, session keys, 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-07 | First draft. Discovery from ADR-0006, Noise `XX`/`KK`, transfer layer, error table. |
+| 0.1 | 2026-12-07 | S1 phone-side results folded in: C3 confirmed as a 10-byte legacy ceiling on both platforms; §5.1.7 now forbids UUID-only filters and states the measured discovery asymmetry. |
 
 ## 13. Security considerations
 
@@ -895,7 +907,7 @@ one index to work through.
 
 | # | Open question | Where | Blocked on |
 |---|---|---|---|
-| 1 | 10-byte advertisement budget and whether Android surfaces service-data-keyed advertisements | §5.1.1, ADR-0006 | spike S1 (phone side) |
+| 1 | 10-byte budget and Android surfacing of service-data-keyed advertisements — **measured**: the legacy ceiling is 10 B on both ends and Android delivers the full payload | §5.1.1, §5.1.7, ADR-0006 | remaining: extended ceiling, screen-off |
 | 2 | Which side hosts the direct link, and the join method per platform | §9.3, ADR-003 | spikes S2–S4 |
 | 3 | `kind` values for the link (P2P group vs soft AP, WPA3 in or out) | §9.2 | spikes S2–S4 |
 | 4 | Noise patterns (`XX` + `KK`) and SAS/QR derivation as proposed | §7, ADR-0004 | review |

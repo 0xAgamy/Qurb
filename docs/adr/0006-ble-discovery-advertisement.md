@@ -1,6 +1,7 @@
 # 0006 — BLE discovery advertisements: one UUID, provisional 10-byte payload budget
 
-- **Status:** proposed — Linux side measured, cross-device checks pending
+- **Status:** proposed — both sides measured on 2026-12-07; screen-off, the extended ceiling and two
+  filter modes remain open (see "Verification results")
 - **Date:** 2026-12-06
 - **Deciders:** project owner
 - **Related:** PLAN.md §0.2 (spike S1), [spike notes](../../tools/spikes/S1-ble-advertising.md)
@@ -84,26 +85,35 @@ Harder, and follow-ups:
   surface a service-data-keyed match. The fallback then is a UUID-list-only advertisement carrying
   no discovery data, with discovery details moved behind GATT.
 
-## Pending verification (phone side)
+## Verification results
 
-Everything above is Linux-side. Still unmeasured:
+Measured 2026-12-07 on a Huawei P10 (`AQM-LX1`, Android 10 / SDK 29); full detail and commands in
+[the spike notes](../../tools/spikes/S1-ble-advertising.md).
 
-- [ ] **(a)** The largest service-data payload an Android advertiser accepts — and whether it
-      rejects, truncates or silently alters an oversized one — in legacy and in extended
-      advertising.
-- [ ] **(b)** Whether an Android scanner receives and exposes the full service data of a BlueZ
-      advertisement, including a 10-byte payload behind a 128-bit UUID.
-- [ ] **(c)** Discovery latency and repeat rate in both directions: Android advertiser → Linux
-      scanner, and Linux advertiser → Android scanner.
-- [ ] **(d)** Behaviour with the phone's screen off: whether advertising and scanning keep working
-      and what the OEM does to them.
-- [ ] **(e)** Whether an Android `ScanFilter` on service data (`setServiceData`) matches a BlueZ
-      service-data-keyed advertisement as expected, compared with unfiltered scanning plus a
-      code-side match.
-- [ ] **(f)** The phone model and Android version used. Placeholders: *model TBD*, *Android version
-      TBD*.
+- [x] **(a) Android advertiser ceiling.** Legacy: **10 bytes accepted**, 11 rejected with
+      `ADVERTISE_FAILED_DATA_TOO_LARGE (code 1)` — the same ceiling as the Linux controller, so the
+      10-byte budget is no longer Linux-only. Extended advertising is supported on this phone and
+      accepted **≥ 100 bytes**; the exact ceiling was not reached because the spike app's input path
+      stops growing there.
+- [x] **(b) Full service data arrives.** A 10-byte BlueZ payload was received intact as
+      `service_data{uuid: 0102030405060708090a}`, with `uuids: []`, `tx_power: null`.
+- [x] **(c) Discovery rates.** Linux → Android: 9 records / 43 s, median gap 3 859 ms. Android →
+      Linux: 144 records / 20 s, median gap 105.6 ms (low-latency, connectable). Asymmetry is large
+      and is a UX input, not a protocol constant.
+- [x] **(e) UUID filters miss layout 1.** `ScanFilter.setServiceUuid` returned **0 records** in 24 s
+      while the same advertiser was being received unfiltered. The risk in "Consequences" below is
+      real: Android discovery cannot filter on the service UUID when a payload is present.
+- [x] **(f) Device recorded** in [`docs/device-matrix.md`](../device-matrix.md).
+- [ ] **(d) Screen-off behaviour** (advertising and scanning with the screen off) — not yet measured.
+- [ ] **(e, remainder)** `ScanFilter.setServiceData` with and without a mask, and layout 2 against
+      both filter modes.
 
-Results go into [`tools/spikes/S1-ble-advertising.md`](../../tools/spikes/S1-ble-advertising.md)
-and [`docs/device-matrix.md`](../device-matrix.md).
+Decision 3 ("designed for a 10-byte budget") still stands and is now backed by both ends. Decision 1
+and 2 (one UUID per advertisement, receivers accept both forms) are consistent with every
+measurement: the UUID arrived as the service-data key and never in the list.
 
-Move to accepted only after the phone-side items above are measured and recorded.
+One operational caveat worth carrying into the spec: `ble-probe`'s `uuids` field is BlueZ's
+aggregated view and listed the UUID even for layout 1, so it must not be used to infer the
+advertisement layout. See the spike notes §"Operational quirks".
+
+Move to accepted once (d) and the remaining filter modes are measured.
