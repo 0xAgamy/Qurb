@@ -41,7 +41,23 @@ That is a one-off privilege, not runtime root: once `ap0` exists, NetworkManager
 link can be created through polkit-authorized `nmcli` calls. Not implemented in this revision —
 `host --route second-iface` stops with that explanation.
 
-## Facts this spike has already established (read-only)
+## What it measured (2026-12-08)
+
+Full write-up and numbers: [`../S2-link-host.md`](../S2-link-host.md).
+
+- An AP **can** be hosted with no privileges: NetworkManager brings it up in **0.7 s** on
+  5 GHz channel 149 or 2.4 GHz channel 1, with `10.42.0.1/24` and `dnsmasq` on udp/67.
+- It only works after `nmcli device disconnect` on that interface. Activating an AP profile over
+  a live station link fails with `802.1X supplicant took too long to authenticate`.
+- With the uplink on a second adapter, the station link survived hosting: **42/42** samples
+  connected, and the `guard` ping loss matched its no-AP baseline (both ~30%, an artefact of
+  `ping -I` with two NICs on one subnet).
+- A WPA2-only AP is **not** reachable here: `wpa-psk` advertises `WPA2 WPA3`, and `pmf 0/2`
+  changes nothing. This needs a spec decision (see the write-up §8).
+- Teardown removes the profile and restores the previous network; autoconnect can otherwise
+  pick a different saved network, so teardown activates and verifies the original one.
+
+## Radio facts this spike established (read-only)
 
 Measured on this host, 2026-12-08, `iw 6.17`, NetworkManager 1.58.1:
 

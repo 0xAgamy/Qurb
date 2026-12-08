@@ -13,14 +13,16 @@ and Phase 3, transfer numbers with S5, background behaviour with S6.
 | Item | Value |
 |---|---|
 | Distro / session | Fedora-class host, KDE Plasma (Wayland) |
-| Wi-Fi adapter | Intel 8260, `iwlwifi`, MAC `F4:8C:50:9F:86:47` (`wlan0`, `hci0` for BT) |
-| Interface combinations | `#{managed} <= 1, #{P2P-client, P2P-GO} <= 1, #{P2P-device} <= 1, #channels <= 2` → managed + P2P-GO/AP concurrently |
+| Wi-Fi adapter | Intel 8260, `iwlwifi`, MAC `F4:8C:50:9F:86:43` (`wlan0`, `hci0` for BT); permanent address equals the current one — no MAC cloning |
+| Interface combinations | `#{managed} <= 1, #{P2P-client, P2P-GO} <= 1, #{P2P-device} <= 1, total <= 3, #channels <= 2` **and** `#{managed} <= 1, #{AP, P2P-client, P2P-GO} <= 1, #{P2P-device} <= 1, total <= 3, #channels <= 1` — a station plus an **AP** must share one channel, a station plus a **P2P group** may use two (spike S2) |
 | Available modes | `AP`, `P2P-client`, `P2P-GO`, `P2P-device` |
 | Bluetooth | BlueZ 5.88, `bluetoothctl` 5.88; controller supports `le` + `advertising` |
 | BLE advertising | `MaxAdvLen` 31, `MaxScnRspLen` 31, `SupportedInstances` 5, no extended-advertising support reported; payload ceiling 10 bytes of service data behind a 128-bit UUID (spike S1) |
 | NetworkManager | 1.58.1 (`nmcli` 1.58.1-3) |
 | wpa_supplicant | 2.12, on the **system** bus as `fi.w1.wpa_supplicant1` (verified with `busctl --system list`) |
 | P2P interface | `p2p-dev-wlan0` present |
+| USB adapter (spike S2) | TP-Link TL-WN722N v2/v3, RTL8188EUS, `rtl8xxxu`, MAC `78:8C:B5:99:41:DC` (`wlan1`): modes `managed`/`monitor` only, 2.4 GHz only, `WIFI-PROPERTIES.AP=no` — a usable station, never an AP |
+| AP hosting (spike S2) | NetworkManager soft AP needs no privileges (`wifi.share.protected` is `allow_active=yes`) but requires `nmcli device disconnect` first; up in 0.7 s on 5 GHz 149 or 2.4 GHz 1, `10.42.0.1/24`, `dnsmasq` on udp/67; advertises `WPA2 WPA3` |
 
 ### 1.2 Regulatory state (recorded 2026-12-07)
 
@@ -67,6 +69,13 @@ in the app (`isMultipleAdvertisementSupported`, `isLeExtendedAdvertisingSupporte
 | 2026-12-07 | S1 (e) | `ScanFilter.setServiceUuid` against a layout-1 advertisement | **0 records** in 24 s while unfiltered saw the same advertiser — Android discovery must not filter on the service UUID. |
 | 2026-12-07 | S1 (e, matrix) | layout 1 vs layout 2 × `setServiceUuid` / `setServiceData` (exact, `01`+mask `ff`, mismatched `ffff`) | Layout 2 + UUID filter: 4 records. Layout 1 + UUID filter: 0. Layout 1 + data `0102`: 4. Layout 1 + `01`/mask `ff`: 3. Mismatched data: 0. |
 | 2026-12-07 | S1 (d) | Screen off during advertising, then during scanning (`mWakefulness=Asleep` verified) | Advertising unchanged (8.2 rec/s asleep vs 8.0 awake); **scanning delivered 0 records in 35 s asleep** and resumed on wake — a receiver needs a foreground service. |
+| 2026-12-08 | S2 (inspect) | `s2-link-host inspect`, `iw phy0/phy1 info`, polkit action defaults | Combinations and IR channels recorded in §1.1; `iw phy phy0 interface add ap0 type __ap` → `Operation not permitted` as a normal user; the USB adapter is station-only. |
+| 2026-12-08 | S2 (host, first try) | `nmcli device wifi hotspot` on `wlan0` while it was still a station | Failed: `Connection activation failed: 802.1X supplicant took too long to authenticate`. |
+| 2026-12-08 | S2 (host, 5 GHz) | `nmcli device disconnect wlan0`, then an AP profile with `band a channel 149` | AP up in **0.7 s**, `type AP`, 149 (5745 MHz), 20 MHz, `10.42.0.1/24`, `dnsmasq` listening on udp/67. |
+| 2026-12-08 | S2 (criterion 1) | `guard` on `wlan1` (uplink) while `wlan0` hosted the AP | **42/42** one-second samples `connected`; ping loss 33% during vs 30% baseline — the loss is a `ping -I` artefact with two NICs on one subnet, not the AP. |
+| 2026-12-08 | S2 (beacon) | `nmcli dev wifi list ifname wlan1 --rescan yes` during a 2.4 GHz AP | `Qurb-S2-qv7QOE  1  WPA1 WPA2 WPA3  100` — the AP is joinable and visible from an independent radio. |
+| 2026-12-08 | S2 (security) | AP with `proto rsn`, then `pmf 0`, then `pmf 2`, then `key-mgmt sae` | Every `wpa-psk` variant advertises `WPA2 WPA3`; the SAE-only AP did not come up. **WPA2-only is not reachable through NetworkManager here.** |
+| 2026-12-08 | S2 (criterion 4) | Normal exit, error path, `--keep` + `teardown`, `teardown --restore <profile>` | Profile removed every time and the station returned to `NULL` `192.168.1.7/24`; autoconnect once restored a *different* saved network, so teardown now activates and verifies the original. |
 
 ## 4. How to reproduce a row
 

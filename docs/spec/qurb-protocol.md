@@ -917,8 +917,8 @@ one index to work through.
 | # | Open question | Where | Blocked on |
 |---|---|---|---|
 | 1 | 10-byte budget and Android surfacing of service-data-keyed advertisements — **measured**: the legacy ceiling is 10 B on both ends and Android delivers the full payload | §5.1.1, §5.1.7, ADR-0006 | remaining: extended ceiling, screen-off |
-| 2 | Which side hosts the direct link, and the join method per platform | §9.3, ADR-003 | spikes S2–S4 |
-| 3 | `kind` values for the link (P2P group vs soft AP, WPA3 in or out) | §9.2 | spikes S2–S4 |
+| 2 | Which side hosts the direct link, and the join method per platform | §9.3, ADR-003 | S2 done (ADR-003 “S2 results”); remaining S3–S4 |
+| 3 | `kind` values for the link (P2P group vs soft AP, WPA3 in or out) | §9.2 | S2: a `wpa-psk` AP here always advertises `WPA2 WPA3`; remaining S3–S4 |
 | 4 | Noise patterns (`XX` + `KK`) and SAS/QR derivation as proposed | §7, ADR-0004 | review |
 | 5 | `CHUNK_SIZE` and `ACK_WINDOW_CHUNKS` | §3.3 | benchmark S5 |
 | 6 | `BLE_ONLY_MAX_BYTES` | §3.3 | S5 / device testing |
@@ -927,6 +927,16 @@ one index to work through.
 | 9 | Wire encoding: explicit binary layout instead of protobuf | ADR-0002 | review |
 | 10 | LAN first vs direct link first when both are possible | §9.6 | review |
 | 11 | Whether the QR flow keeps displaying the SAS | §7.5 | review |
+
+S2 (2026-12-08) narrowed item 2 without settling it: NetworkManager hosts a soft AP with no
+privileges on a 5 GHz `IR` channel (149 measured), but only when that radio is not itself a
+station — and this phy allows a station together with an AP only on `#channels <= 1`. It also
+added evidence to item 3: a `wpa-psk` access point on this stack advertises `WPA2 WPA3` (SAE
+transition), and no NetworkManager property (`proto rsn`, `pmf 0`, `pmf 2`) narrows it to WPA2
+only, while a SAE-only AP did not come up. Rule 3 of §9.2 says the joiner MUST require WPA2-PSK,
+so either the joiner must refuse a SAE negotiation for `kind = 2` or `kind = 2` must tolerate the
+transition mode. Not decided here: see ADR-003 and
+[`tools/spikes/S2-link-host.md`](../tools/spikes/S2-link-host.md) §8.
 
 ## Appendix A — BLE GATT profile
 

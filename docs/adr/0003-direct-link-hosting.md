@@ -65,6 +65,37 @@ phones that can host.
 4. Power: the link comes up and down cleanly, with the station link unaffected, on success, failure,
    cancel and after a killed process (startup sweep).
 
+## S2 results (2026-12-08)
+
+Measured with [`tools/spikes/s2-link-host`](../../tools/spikes/s2-link-host/README.md); full numbers
+in [`tools/spikes/S2-link-host.md`](../../tools/spikes/S2-link-host.md).
+
+- A soft AP **is** hostable with no privileges: NetworkManager 1.58.1 brings it up in 0.7 s on a
+  5 GHz `IR` channel (149) or on 2.4 GHz channel 1, serving `10.42.0.1/24` with `dnsmasq` on
+  udp/67. `wifi.share.protected` is `allow_active=yes`, so no password prompt.
+- The ordering matters: activating an AP profile while the interface is still a station fails
+  (`802.1X supplicant took too long to authenticate`); `nmcli device disconnect` first, then the
+  AP activates.
+- Criterion 1 is met **when the station and the AP are on different radios**: with a USB
+  2.4 GHz adapter carrying the uplink, `wlan0` hosted a 5 GHz AP and the station stayed connected
+  in 42/42 one-second samples. On a single radio it is not met without privileges, because a
+  second interface needs `CAP_NET_ADMIN` (`iw ... interface add ap0 type __ap` → `Operation not
+  permitted`), and a station plus an AP on one phy must share a channel (`#channels <= 1`).
+- This phy allows `managed + P2P-GO` with `#channels <= 2`, which remains the only no-root,
+  single-radio way to keep a link on a different channel than the station.
+- The USB adapter tested (RTL8188EUS, `rtl8xxxu`) supports `managed`/`monitor` only, so a second
+  adapter is a station at best, never the AP.
+- Criterion 4 is met for normal exit, error paths and `--keep` + teardown; a `SIGKILL`ed run is
+  cleaned by `teardown --restore <profile>`. Found and fixed: autoconnect may restore a
+  *different* saved network, so teardown activates the original profile explicitly.
+- New input for §9.2 rule 3: `wpa-psk` APs on this stack always advertise `WPA2 WPA3` (SAE
+  transition), and no NM property narrows that to WPA2 only. Whether `kind = 2` must tolerate
+  that, or the joiner must refuse SAE, is a spec decision recorded in the S2 write-up §8 — it is
+  not decided here.
+
+Still open: S3 (phone joins, prompts, mobile-data behaviour) and S4 (Linux joins an
+Android-hosted link).
+
 ## Consequences (of the provisional preference)
 
 - `LINK_HOST` capability is set by the Linux side when the radio supports `AP` + `managed`
