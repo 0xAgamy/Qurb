@@ -1,0 +1,14 @@
+[package]
+name = "s2-link-host"
+description = "Spike S2: host a direct Wi-Fi link while the station link stays up (ADR-0003)."
+version = "0.0.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+# Standalone on purpose: `tools/spikes` is excluded from the workspace, and this
+# crate must never be built, tested or imported by production crates.
+[workspace]
+
+[dependencies]
+anyhow = "1"
